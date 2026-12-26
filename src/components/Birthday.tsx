@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion, useScroll, useSpring, useTransform, type MotionValue } from "framer-motion";
 import Atmosphere, { type Effect } from "./Atmosphere";
+import { Heart3D, HeartBursts, HeartRing } from "./Hearts3D";
 
 const NAME = "Pallavi";
 const SONG = "/music/song.mp3";
@@ -19,14 +20,31 @@ const STRIP = [2, 5, 3];
 /** parallax wall */
 const WALL = [7, 9, 14, 13, 15, 16];
 
-type SceneId = "opening" | "story" | "strip" | "wall" | "finale";
+/** the birthday message: the words exactly as written, one sentence per line, emojis added after each */
+const HEADING = "ಹಾರ್ದಿಕ ಶುಭಾಶಯಗಳು";
+const LETTER: [string, string][] = [
+  ["ನೀನು ನನ್ನ Life ಗೆ ಬಂದಾಗಿನಿಂದ ತುಂಬಾ Changes ಕಾಣಿಸಿದೆ ನನ್ನಲ್ಲಿ.", "🌸"],
+  ["ನೀನ್ ನನ್ ಜೀವನ್ದಲ್ ಬಂದಿರೋದೇ ಅದೊಂದು ಅದೃಷ್ಟ.", "🍀💫"],
+  ["But unfortunately, ಏನೇನೋ ಆಗಿದೆ. Let it be.", "🤍"],
+  ["ನನ್ Family ಕಡೆಯಿಂದ, ನನ್ ಕಡೆಯಿಂದ ನಿನಗೆ ತುಂಬಾ ನೋವಾಗಿರುತ್ತೆ.", "🥺"],
+  ["ಆ ನೋವೆಲ್ಲನೂ ಮುಂದೆ ಒಂದಿನ ಏನು ಇಲ್ಲ ಅನ್ನೋತರ ಮಾಡ್ತೀನಿ ಅನ್ನೋ ಅಂತ ಭರವಸೆ ಕೊಡ್ತೀನಿ.", "🤞❤️"],
+  ["ಯಾವುದೇ ಕಾರಣಕ್ಕೂ ನಿನ್ ಕೈನಾ ಬಿಡದಿಲ್ಲ.", "🤝💞"],
+  ["Life long ಯಾವಾಗಲೂ ನನ್ನ ಪ್ರೀತಿ ನಿನ್ಗೆ ಸದಾ ಇರುತ್ತೆ.", "♾️❤️"],
+];
+const CLOSING: [string, string][] = [
+  ["Once again, many more happy returns of the day.", "🎂🎉"],
+  ["Love you so much, Bangara.", "😘💖"],
+];
+
+type SceneId = "opening" | "story" | "strip" | "wall" | "letter" | "finale";
 /** the background light and the floating particles of each scene */
 const SCENES: { id: SceneId; effects: Partial<Record<Effect, number>>; tint: string }[] = [
-  { id: "opening", effects: { gold: 34, hearts: 8, petals: 10 }, tint: "radial-gradient(120% 90% at 70% 20%, rgba(91,11,31,.45), rgba(13,7,16,.9) 70%)" },
-  { id: "story", effects: { bokeh: 14, gold: 14 }, tint: "radial-gradient(100% 80% at 30% 30%, rgba(64,14,46,.6), rgba(13,7,16,.92) 75%)" },
-  { id: "strip", effects: { petals: 16, gold: 12 }, tint: "linear-gradient(180deg, rgba(10,58,60,.55), rgba(8,18,24,.92))" },
-  { id: "wall", effects: { stars: 40, bokeh: 10, hearts: 5 }, tint: "linear-gradient(160deg, rgba(30,22,70,.6), rgba(10,8,22,.92))" },
-  { id: "finale", effects: { fireworks: 1, hearts: 12, petals: 14, gold: 24, stars: 30 }, tint: "radial-gradient(110% 90% at 50% 10%, rgba(126,74,12,.5), rgba(18,6,14,.9) 70%)" },
+  { id: "opening", effects: { gold: 34, hearts: 18, petals: 10 }, tint: "radial-gradient(120% 90% at 70% 20%, rgba(91,11,31,.45), rgba(13,7,16,.9) 70%)" },
+  { id: "story", effects: { bokeh: 14, gold: 14, hearts: 10 }, tint: "radial-gradient(100% 80% at 30% 30%, rgba(64,14,46,.6), rgba(13,7,16,.92) 75%)" },
+  { id: "strip", effects: { petals: 16, gold: 12, hearts: 10 }, tint: "linear-gradient(180deg, rgba(10,58,60,.55), rgba(8,18,24,.92))" },
+  { id: "wall", effects: { stars: 40, bokeh: 10, hearts: 14 }, tint: "linear-gradient(160deg, rgba(30,22,70,.6), rgba(10,8,22,.92))" },
+  { id: "letter", effects: { hearts: 26, petals: 10, gold: 18 }, tint: "radial-gradient(100% 90% at 60% 40%, rgba(120,24,52,.55), rgba(24,10,22,.9) 75%)" },
+  { id: "finale", effects: { fireworks: 1, hearts: 24, petals: 14, gold: 24, stars: 30 }, tint: "radial-gradient(110% 90% at 50% 10%, rgba(126,74,12,.5), rgba(18,6,14,.9) 70%)" },
 ];
 
 function useMedia(query: string) {
@@ -74,6 +92,7 @@ function Photo({ n, className = "", imgClass = "" }: { n: number; className?: st
 
 /* ---------- 1. opening ---------- */
 function Opening({ onBegin }: { onBegin: () => void }) {
+  const mobile = useIsMobile();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const y = useTransform(scrollYProgress, [0, 1], [0, 140]);
@@ -82,8 +101,9 @@ function Opening({ onBegin }: { onBegin: () => void }) {
     <section ref={ref} id="opening" className="relative flex min-h-[100svh] flex-col items-center justify-center px-6 py-16 text-center">
       <motion.div style={{ y, opacity: fade }} className="flex flex-col items-center">
         <motion.div initial={{ opacity: 0, y: 30, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 1.6, ease: "easeOut" }}>
-          <div className="float-slow">
+          <div className="float-slow relative">
             <Photo n={COVER} className="w-52 !rounded-t-full sm:w-64" imgClass="aspect-[3/4] object-cover object-top !rounded-t-full" />
+            <HeartRing count={mobile ? 9 : 12} radius={mobile ? 150 : 200} />
           </div>
         </motion.div>
         <motion.p initial={{ opacity: 0, letterSpacing: "0.8em" }} animate={{ opacity: 1, letterSpacing: "0.45em" }} transition={{ delay: 0.8, duration: 1.6 }}
@@ -113,11 +133,12 @@ function StoryFrame({ n, i, count, progress, calm }: { n: number; i: number; cou
   const opacity = useTransform(progress, i === 0 ? [0, b - edge, b] : i === count - 1 ? [a - edge, a, 1] : [a - edge, a, b - edge, b], i === 0 ? [1, 1, 0] : i === count - 1 ? [0, 1, 1] : [0, 1, 1, 0]);
   const scale = useTransform(progress, [a - edge, b], calm ? [1, 1] : [1.14, 1]);
   const drift = useTransform(progress, [a - edge, b], calm ? [0, 0] : [i % 2 ? -30 : 30, 0]);
+  const turn = useTransform(progress, [a - edge, a + edge, b - edge, b], calm ? [0, 0, 0, 0] : [i % 2 ? -35 : 35, 0, 0, i % 2 ? 25 : -25]);
   return (
     <motion.div style={{ opacity }} className="absolute inset-0 flex items-center justify-center">
       {/* the same photo, blurred, fills the screen behind it */}
       <motion.img src={photo(n)} alt="" aria-hidden style={{ scale }} className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
-      <motion.div style={{ scale, x: drift }}>
+      <motion.div style={{ scale, x: drift, rotateY: turn, transformPerspective: 1100 }}>
         <Photo n={n} className="mx-auto" imgClass="max-h-[76svh] !w-auto max-w-[86vw]" />
       </motion.div>
     </motion.div>
@@ -143,6 +164,17 @@ function Story({ calm }: { calm: boolean }) {
   );
 }
 
+function StripItem({ n, i, progress }: { n: number; i: number; progress: MotionValue<number> }) {
+  const mid = (i + 0.5) / STRIP.length;
+  const rotateY = useTransform(progress, [mid - 0.45, mid, mid + 0.45], [38, 0, -38]);
+  const z = useTransform(progress, [mid - 0.45, mid, mid + 0.45], [-120, 40, -120]);
+  return (
+    <motion.div style={{ rotateY, z, transformPerspective: 1200 }} className={`shrink-0 ${i % 2 ? "md:translate-y-10" : "md:-translate-y-6"}`}>
+      <Photo n={n} imgClass="h-[62svh] !w-auto md:h-[72svh]" />
+    </motion.div>
+  );
+}
+
 /* ---------- 3. sideways strip: scrolling down moves the photos across ---------- */
 function Strip() {
   const ref = useRef<HTMLElement>(null);
@@ -164,9 +196,7 @@ function Strip() {
         <motion.div ref={row} style={{ x }} className="flex items-center gap-8 px-[8vw] md:gap-16 md:px-[12vw]">
           <motion.span initial={{ opacity: 0, x: -40 }} whileInView={{ opacity: 1, x: 0 }} transition={{ duration: 1.2 }}
             className="shrink-0 font-script text-6xl text-gold md:text-8xl" aria-hidden>♥</motion.span>
-          {STRIP.map((n, i) => (
-            <Photo key={n} n={n} className={`shrink-0 ${i % 2 ? "md:translate-y-10" : "md:-translate-y-6"}`} imgClass="h-[62svh] !w-auto md:h-[72svh]" />
-          ))}
+          {STRIP.map((n, i) => <StripItem key={n} n={n} i={i} progress={scrollYProgress} />)}
           <span className="w-[4vw] shrink-0" />
         </motion.div>
       </div>
@@ -188,8 +218,9 @@ function Wall({ calm, mobile }: { calm: boolean; mobile: boolean }) {
         {cols.map((list, k) => (
           <motion.div key={k} style={{ y: calm ? 0 : k % 2 ? fast : slow }} className={`space-y-4 md:space-y-10 ${k % 2 ? "mt-16 md:mt-28" : ""}`}>
             {list.map((p, j) => (
-              <motion.div key={p} initial={{ opacity: 0, scale: 0.86 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 1, delay: j * 0.1, ease: [0.2, 0.7, 0.2, 1] }}>
+              <motion.div key={p} initial={{ opacity: 0, rotateX: 70, rotateZ: k % 2 ? 6 : -6, y: 60 }} whileInView={{ opacity: 1, rotateX: 0, rotateZ: 0, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }} style={{ transformPerspective: 900, transformOrigin: "50% 100%" }}
+                transition={{ duration: 1.2, delay: j * 0.12, ease: [0.2, 0.7, 0.2, 1] }}>
                 <Photo n={p} className="w-full" />
               </motion.div>
             ))}
@@ -200,7 +231,65 @@ function Wall({ calm, mobile }: { calm: boolean; mobile: boolean }) {
   );
 }
 
-/* ---------- 5. finale: the portrait grows to fill the screen, then her name ---------- */
+/* ---------- 5. the message: each line rises in as you scroll to it ---------- */
+function Line({ text, emoji, className = "" }: { text: string; emoji: string; className?: string }) {
+  return (
+    <motion.p
+      initial={{ opacity: 0, y: 28, filter: "blur(6px)" }}
+      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+      viewport={{ once: true, amount: 0.8 }}
+      transition={{ duration: 1.1, ease: "easeOut" }}
+      className={className}
+    >
+      {text}{" "}
+      <motion.span
+        initial={{ opacity: 0, scale: 0.4 }}
+        whileInView={{ opacity: 1, scale: 1 }}
+        viewport={{ once: true, amount: 0.8 }}
+        transition={{ delay: 0.6, type: "spring", bounce: 0.5 }}
+        className="inline-block whitespace-nowrap"
+      >
+        {emoji}
+      </motion.span>
+    </motion.p>
+  );
+}
+
+function Letter() {
+  return (
+    <section id="letter" className="relative flex min-h-[100svh] items-center justify-center px-4 py-28">
+      <motion.div
+        initial={{ opacity: 0, y: 60, rotateX: 25 }}
+        whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+        viewport={{ once: true, amount: 0.15 }}
+        style={{ transformPerspective: 1200 }}
+        transition={{ duration: 1.2, ease: "easeOut" }}
+        className="letter-card w-full max-w-2xl rounded-3xl px-6 py-12 text-center sm:px-12"
+      >
+        <motion.div initial={{ scale: 0 }} whileInView={{ scale: 1 }} viewport={{ once: true }} transition={{ type: "spring", bounce: 0.5, delay: 0.3 }}
+          className="mb-6">
+          <Heart3D size={86} />
+        </motion.div>
+        <h2 className="font-kannada text-3xl font-semibold leading-snug text-gold sm:text-4xl" style={{ textShadow: "0 0 30px rgba(230,194,122,0.3)" }}>
+          {HEADING} <span className="whitespace-nowrap">🎂🌹</span>
+        </h2>
+        <p className="mt-1 font-script text-3xl text-blush sm:text-4xl">{NAME}</p>
+        <span className="mx-auto mt-6 block h-px w-28 bg-gradient-to-r from-transparent via-gold to-transparent" />
+        <div className="mt-8 space-y-5 font-kannada text-[1.05rem] leading-[1.9] text-cream/90 sm:text-lg">
+          {LETTER.map(([text, emoji]) => <Line key={text} text={text} emoji={emoji} />)}
+        </div>
+        <span className="mx-auto mt-10 block h-px w-28 bg-gradient-to-r from-transparent via-gold to-transparent" />
+        <div className="mt-8 space-y-2">
+          {CLOSING.map(([text, emoji], i) => (
+            <Line key={text} text={text} emoji={emoji} className={i ? "font-script text-4xl text-gold sm:text-5xl" : "text-xl italic text-gold-light sm:text-2xl"} />
+          ))}
+        </div>
+      </motion.div>
+    </section>
+  );
+}
+
+/* ---------- 6. finale: the portrait grows to fill the screen, then her name ---------- */
 function Finale({ calm }: { calm: boolean }) {
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
@@ -214,11 +303,12 @@ function Finale({ calm }: { calm: boolean }) {
         <motion.div style={{ scale }} className="frame !rounded-[22px]">
           <motion.img src={photo(COVER)} alt={NAME} style={{ borderRadius: radius }} className="max-h-[62svh] !w-auto max-w-[80vw] object-cover" />
         </motion.div>
-        <motion.div style={{ opacity: words, y: rise }} className="mt-8 text-center">
+        <motion.div style={{ opacity: words, y: rise }} className="mt-6 text-center">
+          <Heart3D size={70} className="mb-3" />
           <p className="font-script text-5xl text-gold sm:text-6xl md:text-7xl" style={{ textShadow: "0 0 40px rgba(230,194,122,0.3)" }}>
             Happy Birthday, {NAME}
           </p>
-          <p className="mt-2 text-2xl text-blush" aria-hidden>♥</p>
+          <p className="mt-2 text-2xl tracking-[0.4em] text-blush" aria-hidden>♥ ❤ ♥</p>
         </motion.div>
       </div>
     </section>
@@ -309,6 +399,7 @@ export default function Birthday() {
           <Atmosphere effects={scene.effects} density={mobile ? 0.5 : 1} calm={calm} paused={open !== null} />
         </div>
 
+        <HeartBursts />
         <motion.div className="fixed inset-x-0 top-0 z-50 h-[2px] origin-left bg-gradient-to-r from-blush via-gold to-gold-light" style={{ scaleX: bar }} />
 
         <main className="overflow-x-clip">
@@ -316,6 +407,7 @@ export default function Birthday() {
           <Story calm={calm} />
           <Strip />
           <Wall calm={calm} mobile={mobile} />
+          <Letter />
           <Finale calm={calm} />
           <div className="flex justify-center pb-16">
             <button onClick={() => window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" })}

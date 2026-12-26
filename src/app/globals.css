@@ -27,6 +27,29 @@ body {
 }
 :where(.frame) img { border-radius: 9px; display: block; width: 100%; height: auto; }
 
+/* the message card: soft glass with a gold edge */
+.letter-card {
+  background: linear-gradient(160deg, rgba(255, 246, 234, 0.07), rgba(120, 24, 52, 0.18));
+  border: 1px solid rgba(230, 194, 122, 0.35);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.9), inset 0 0 60px rgba(230, 194, 122, 0.05);
+  backdrop-filter: blur(6px);
+}
+@keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1); } 45% { transform: scale(1.12); } }
+.heartbeat { animation: beat 1.8s ease-in-out infinite; }
+
+/* solid 3D heart: stacked layers turning on a tilted axis */
+.heart3d-stage { perspective: 700px; margin-left: auto; margin-right: auto; filter: drop-shadow(0 0 24px rgba(255, 70, 100, 0.55)); }
+.heart3d-spin { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; animation: heart-spin 5s linear infinite, heart-pulse 1.8s ease-in-out infinite; }
+.heart3d-layer { position: absolute; inset: 0; width: 100%; height: 100%; }
+@keyframes heart-spin { from { transform: rotateX(-12deg) rotateY(0deg); } to { transform: rotateX(-12deg) rotateY(360deg); } }
+@keyframes heart-pulse { 0%, 100% { scale: 1; } 15% { scale: 1.12; } 30% { scale: 1; } 45% { scale: 1.07; } }
+
+/* ring of hearts orbiting in 3D */
+.heart-ring-stage { position: absolute; left: 50%; top: 50%; width: 0; height: 0; perspective: 900px; }
+.heart-ring { position: absolute; transform-style: preserve-3d; animation: ring-spin 14s linear infinite; }
+.heart-ring-item { position: absolute; left: -13px; top: -13px; filter: drop-shadow(0 0 8px rgba(255, 90, 110, 0.7)); }
+@keyframes ring-spin { from { transform: rotateX(-16deg) rotateY(0deg); } to { transform: rotateX(-16deg) rotateY(360deg); } }
+
 /* the opening portrait floats very slightly */
 @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 .float-slow { animation: float 6s ease-in-out infinite; }
@@ -37,6 +60,6 @@ body {
 @keyframes hint { to { top: 100%; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .float-slow, .scroll-hint::after { animation: none; }
+  .float-slow, .scroll-hint::after, .heartbeat, .heart3d-spin, .heart-ring { animation: none; }
   html { scroll-behavior: auto; }
 }

@@ -7,6 +7,7 @@ export default {
       fontFamily: {
         display: ['"Cormorant Garamond"', "Georgia", "serif"],
         script: ['"Great Vibes"', "cursive"],
+        kannada: ['"Noto Serif Kannada"', '"Cormorant Garamond"', "serif"],
       },
       colors: {
         ink: "#140b10",
