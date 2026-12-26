@@ -10,6 +10,8 @@ const SONG = "/music/song.mp3";
 const LOOP_END = 131.4;
 
 const photo = (n: number) => `/photos/${String(n).padStart(2, "0")}.jpg`;
+/** tiny pre-blurred copy: a soft background without any live blur filter (live blur is what made phones stutter) */
+const blurred = (n: number) => `/photos/blur/${String(n).padStart(2, "0")}.jpg`;
 /** every photo, in public/photos (01.jpg … 16.jpg) */
 const ALL = Array.from({ length: 16 }, (_, i) => photo(i + 1));
 const COVER = 1;
@@ -21,7 +23,7 @@ const STRIP = [2, 5, 3];
 const WALL = [7, 9, 14, 13, 15, 16];
 
 /** the birthday message: the words exactly as written, one sentence per line, emojis added after each */
-const HEADING = "ಹಾರ್ದಿಕ ಶುಭಾಶಯಗಳು";
+const HEADING = "ಹುಟ್ಟುಹಬ್ಬದ ಹಾರ್ದಿಕ ಶುಭಾಶಯಗಳು";
 const LETTER: [string, string][] = [
   ["ನೀನು ನನ್ನ Life ಗೆ ಬಂದಾಗಿನಿಂದ ತುಂಬಾ Changes ಕಾಣಿಸಿದೆ ನನ್ನಲ್ಲಿ.", "🌸"],
   ["ನೀನ್ ನನ್ ಜೀವನ್ದಲ್ ಬಂದಿರೋದೇ ಅದೊಂದು ಅದೃಷ್ಟ.", "🍀💫"],
@@ -37,6 +39,8 @@ const CLOSING: [string, string][] = [
 ];
 
 type SceneId = "opening" | "story" | "strip" | "wall" | "letter" | "finale";
+/** auto scroll speed in each scene, in pixels per second: slow on the message so it can be read */
+const SPEED: Record<SceneId, number> = { opening: 140, story: 120, strip: 120, wall: 90, letter: 30, finale: 100 };
 /** the background light and the floating particles of each scene */
 const SCENES: { id: SceneId; effects: Partial<Record<Effect, number>>; tint: string }[] = [
   { id: "opening", effects: { gold: 34, hearts: 18, petals: 10 }, tint: "radial-gradient(120% 90% at 70% 20%, rgba(91,11,31,.45), rgba(13,7,16,.9) 70%)" },
@@ -63,6 +67,11 @@ const useCalm = () => useMedia("(prefers-reduced-motion: reduce)");
 
 /** opens the full-screen viewer at a photo number */
 const Viewer = createContext<(n: number) => void>(() => {});
+
+/** a photo block that rocks slowly in 3D (the wrapper), with thickness drawn on its edges (.frame) */
+function Rock({ children, i = 0, className = "" }: { children: React.ReactNode; i?: number; className?: string }) {
+  return <div className={`rock3d ${className}`} style={{ animationDelay: `${-i * 1.7}s` }}>{children}</div>;
+}
 
 /** a framed photo that tilts gently under the mouse and opens full screen when tapped */
 function Photo({ n, className = "", imgClass = "" }: { n: number; className?: string; imgClass?: string }) {
@@ -102,7 +111,7 @@ function Opening({ onBegin }: { onBegin: () => void }) {
       <motion.div style={{ y, opacity: fade }} className="flex flex-col items-center">
         <motion.div initial={{ opacity: 0, y: 30, scale: 0.94 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 1.6, ease: "easeOut" }}>
           <div className="float-slow relative">
-            <Photo n={COVER} className="w-52 !rounded-t-full sm:w-64" imgClass="aspect-[3/4] object-cover object-top !rounded-t-full" />
+            <Rock><Photo n={COVER} className="w-52 !rounded-t-full sm:w-64" imgClass="aspect-[3/4] object-cover object-top !rounded-t-full" /></Rock>
             <HeartRing count={mobile ? 9 : 12} radius={mobile ? 150 : 200} />
           </div>
         </motion.div>
@@ -128,18 +137,21 @@ function Opening({ onBegin }: { onBegin: () => void }) {
 }
 
 /* ---------- 2. pinned story: photos cross-fade and zoom as you scroll ---------- */
-function StoryFrame({ n, i, count, progress, calm }: { n: number; i: number; count: number; progress: MotionValue<number>; calm: boolean }) {
+function StoryFrame({ n, i, count, progress, calm, near }: { n: number; i: number; count: number; progress: MotionValue<number>; calm: boolean; near: boolean }) {
   const a = i / count, b = (i + 1) / count, edge = 0.35 / count;
   const opacity = useTransform(progress, i === 0 ? [0, b - edge, b] : i === count - 1 ? [a - edge, a, 1] : [a - edge, a, b - edge, b], i === 0 ? [1, 1, 0] : i === count - 1 ? [0, 1, 1] : [0, 1, 1, 0]);
   const scale = useTransform(progress, [a - edge, b], calm ? [1, 1] : [1.14, 1]);
   const drift = useTransform(progress, [a - edge, b], calm ? [0, 0] : [i % 2 ? -30 : 30, 0]);
-  const turn = useTransform(progress, [a - edge, a + edge, b - edge, b], calm ? [0, 0, 0, 0] : [i % 2 ? -35 : 35, 0, 0, i % 2 ? 25 : -25]);
+  const turn = useTransform(progress, [a - edge, a + edge, b - edge, b], calm ? [0, 0, 0, 0] : [i % 2 ? -60 : 60, 0, 0, i % 2 ? 45 : -45]);
+  const tip = useTransform(progress, [a - edge, a + edge, b - edge, b], calm ? [0, 0, 0, 0] : [14, 4, 4, -10]);
+  const taps = useTransform(opacity, (v) => (v > 0.5 ? "auto" : "none")); // a fading-in photo must not catch taps meant for the one on screen
+  if (!near) return null; // frames far from the current one are not drawn at all
   return (
-    <motion.div style={{ opacity }} className="absolute inset-0 flex items-center justify-center">
-      {/* the same photo, blurred, fills the screen behind it */}
-      <motion.img src={photo(n)} alt="" aria-hidden style={{ scale }} className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
-      <motion.div style={{ scale, x: drift, rotateY: turn, transformPerspective: 1100 }}>
-        <Photo n={n} className="mx-auto" imgClass="max-h-[76svh] !w-auto max-w-[86vw]" />
+    <motion.div style={{ opacity, pointerEvents: taps }} className="absolute inset-0 flex items-center justify-center">
+      {/* the same photo, softly blurred, fills the screen behind it */}
+      <img src={blurred(n)} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-40" />
+      <motion.div style={{ scale, x: drift, rotateY: turn, rotateX: tip, transformPerspective: 1000 }} className="will-change-transform">
+        <Photo n={n} className="reflect mx-auto" imgClass="max-h-[64svh] !w-auto max-w-[80vw]" />
       </motion.div>
     </motion.div>
   );
@@ -153,7 +165,7 @@ function Story({ calm }: { calm: boolean }) {
   return (
     <section ref={ref} id="story" className="relative" style={{ height: `${STORY.length * 100}svh` }}>
       <div className="sticky top-0 h-[100svh] overflow-hidden">
-        {STORY.map((n, i) => <StoryFrame key={n} n={n} i={i} count={STORY.length} progress={scrollYProgress} calm={calm} />)}
+        {STORY.map((n, i) => <StoryFrame key={n} n={n} i={i} count={STORY.length} progress={scrollYProgress} calm={calm} near={Math.abs(i - current) <= 1} />)}
         <div className="absolute right-4 top-1/2 flex -translate-y-1/2 flex-col gap-3 md:right-8" aria-hidden>
           {STORY.map((n, i) => (
             <span key={n} className={`block h-2 w-2 rounded-full transition-all duration-500 ${i === current ? "scale-125 bg-gold" : "bg-gold-light/25"}`} />
@@ -166,11 +178,11 @@ function Story({ calm }: { calm: boolean }) {
 
 function StripItem({ n, i, progress }: { n: number; i: number; progress: MotionValue<number> }) {
   const mid = (i + 0.5) / STRIP.length;
-  const rotateY = useTransform(progress, [mid - 0.45, mid, mid + 0.45], [38, 0, -38]);
-  const z = useTransform(progress, [mid - 0.45, mid, mid + 0.45], [-120, 40, -120]);
+  const rotateY = useTransform(progress, [mid - 0.45, mid, mid + 0.45], [55, 0, -55]);
+  const z = useTransform(progress, [mid - 0.45, mid, mid + 0.45], [-200, 60, -200]);
   return (
-    <motion.div style={{ rotateY, z, transformPerspective: 1200 }} className={`shrink-0 ${i % 2 ? "md:translate-y-10" : "md:-translate-y-6"}`}>
-      <Photo n={n} imgClass="h-[62svh] !w-auto md:h-[72svh]" />
+    <motion.div style={{ rotateY, z, transformPerspective: 1100 }} className={`shrink-0 will-change-transform ${i % 2 ? "md:translate-y-10" : "md:-translate-y-6"}`}>
+      <Photo n={n} className="reflect" imgClass="h-[56svh] !w-auto md:h-[66svh]" />
     </motion.div>
   );
 }
@@ -218,11 +230,15 @@ function Wall({ calm, mobile }: { calm: boolean; mobile: boolean }) {
         {cols.map((list, k) => (
           <motion.div key={k} style={{ y: calm ? 0 : k % 2 ? fast : slow }} className={`space-y-4 md:space-y-10 ${k % 2 ? "mt-16 md:mt-28" : ""}`}>
             {list.map((p, j) => (
-              <motion.div key={p} initial={{ opacity: 0, rotateX: 70, rotateZ: k % 2 ? 6 : -6, y: 60 }} whileInView={{ opacity: 1, rotateX: 0, rotateZ: 0, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }} style={{ transformPerspective: 900, transformOrigin: "50% 100%" }}
-                transition={{ duration: 1.2, delay: j * 0.12, ease: [0.2, 0.7, 0.2, 1] }}>
-                <Photo n={p} className="w-full" />
-              </motion.div>
+              // The rocking wrapper sits outside the flip-in, and the flip starts at 40 degrees, not near edge-on:
+              // a nearly edge-on photo inside another 3D layer makes Chrome think it covers buttons elsewhere on the page.
+              <Rock key={p} i={k * 3 + j}>
+                <motion.div initial={{ opacity: 0, rotateX: 40, rotateZ: k % 2 ? 5 : -5, y: 60 }} whileInView={{ opacity: 1, rotateX: 0, rotateZ: 0, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }} style={{ transformPerspective: 900, transformOrigin: "50% 100%" }}
+                  transition={{ duration: 1.2, delay: j * 0.12, ease: [0.2, 0.7, 0.2, 1] }}>
+                  <Photo n={p} className="w-full" />
+                </motion.div>
+              </Rock>
             ))}
           </motion.div>
         ))}
@@ -235,8 +251,9 @@ function Wall({ calm, mobile }: { calm: boolean; mobile: boolean }) {
 function Line({ text, emoji, className = "" }: { text: string; emoji: string; className?: string }) {
   return (
     <motion.p
-      initial={{ opacity: 0, y: 28, filter: "blur(6px)" }}
-      whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+      initial={{ opacity: 0, y: 28, rotateX: -50 }}
+      whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+      style={{ transformPerspective: 700 }}
       viewport={{ once: true, amount: 0.8 }}
       transition={{ duration: 1.1, ease: "easeOut" }}
       className={className}
@@ -294,14 +311,14 @@ function Finale({ calm }: { calm: boolean }) {
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
   const scale = useTransform(scrollYProgress, [0, 0.6], calm ? [1, 1] : [0.55, 1]);
-  const radius = useTransform(scrollYProgress, [0, 0.6], ["999px", "18px"]);
+  const spin = useTransform(scrollYProgress, [0, 0.6], calm ? [0, 0] : [-180, 0]);
   const words = useTransform(scrollYProgress, [0.55, 0.8], [0, 1]);
   const rise = useTransform(scrollYProgress, [0.55, 0.8], [40, 0]);
   return (
     <section ref={ref} id="finale" className="relative h-[250svh]">
       <div className="sticky top-0 flex h-[100svh] flex-col items-center justify-center overflow-hidden px-6">
-        <motion.div style={{ scale }} className="frame !rounded-[22px]">
-          <motion.img src={photo(COVER)} alt={NAME} style={{ borderRadius: radius }} className="max-h-[62svh] !w-auto max-w-[80vw] object-cover" />
+        <motion.div style={{ scale, rotateY: spin, transformPerspective: 1100 }} className="will-change-transform">
+          <Rock><Photo n={COVER} className="reflect" imgClass="max-h-[52svh] !w-auto max-w-[78vw]" /></Rock>
         </motion.div>
         <motion.div style={{ opacity: words, y: rise }} className="mt-6 text-center">
           <Heart3D size={70} className="mb-3" />
@@ -320,9 +337,37 @@ export default function Birthday() {
   const [playing, setPlaying] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [active, setActive] = useState<SceneId>("opening");
+  const [auto, setAuto] = useState(false);
+  const activeRef = useRef<SceneId>("opening");
+  activeRef.current = active;
   const mobile = useIsMobile();
   const calm = useCalm();
   const { scrollYProgress } = useScroll();
+
+  // Auto scroll: the page glides down by itself, slowing down for the message. Touching or scrolling takes over.
+  useEffect(() => {
+    if (!auto || open !== null) return;
+    let raf = 0, last = performance.now(), pos = window.scrollY, speed = 0;
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      speed += (SPEED[activeRef.current] - speed) * Math.min(1, dt * 1.5); // eases between scene speeds
+      pos += speed * dt;
+      const end = document.documentElement.scrollHeight - window.innerHeight;
+      if (pos >= end) { window.scrollTo({ top: end, behavior: "instant" }); setAuto(false); return; }
+      window.scrollTo({ top: pos, behavior: "instant" });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const takeOver = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.("[data-auto]")) return;
+      if (e.type === "keydown" && !["ArrowDown", "ArrowUp", "PageDown", "PageUp", " ", "Home", "End"].includes((e as KeyboardEvent).key)) return;
+      setAuto(false);
+    };
+    const events = ["wheel", "touchstart", "keydown"] as const;
+    events.forEach((ev) => window.addEventListener(ev, takeOver, { passive: true }));
+    return () => { cancelAnimationFrame(raf); events.forEach((ev) => window.removeEventListener(ev, takeOver)); };
+  }, [auto, open]);
   const bar = useSpring(scrollYProgress, { stiffness: 110, damping: 26 });
 
   // the song
@@ -369,7 +414,7 @@ export default function Birthday() {
   };
   const begin = () => {
     play(); // inside the tap, as browsers require for sound
-    document.getElementById("story")?.scrollIntoView({ behavior: calm ? "auto" : "smooth" });
+    setAuto(true);
   };
 
   const step = useCallback((by: number) => setOpen((i) => (i === null ? i : ((i - 1 + by + ALL.length) % ALL.length) + 1)), []);
@@ -396,7 +441,7 @@ export default function Birthday() {
           ))}
         </div>
         <div className="pointer-events-none fixed inset-0 -z-10">
-          <Atmosphere effects={scene.effects} density={mobile ? 0.5 : 1} calm={calm} paused={open !== null} />
+          <Atmosphere effects={scene.effects} density={mobile ? 0.35 : 1} calm={calm} paused={open !== null} />
         </div>
 
         <HeartBursts />
@@ -410,20 +455,27 @@ export default function Birthday() {
           <Letter />
           <Finale calm={calm} />
           <div className="flex justify-center pb-16">
-            <button onClick={() => window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" })}
+            <button onClick={() => { setAuto(false); window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" }); }}
               className="text-sm uppercase tracking-[0.3em] text-gold-light/60 transition hover:text-gold-light">
               Back to the start
             </button>
           </div>
         </main>
 
+        {/* auto scroll on / off */}
+        <button data-auto onClick={() => setAuto((a) => !a)} aria-label={auto ? "Stop auto scroll" : "Start auto scroll"}
+          className="fixed bottom-5 right-[4.5rem] z-40 flex h-11 items-center gap-2 rounded-full border border-gold/40 bg-ink/85 px-4 text-sm text-gold-light transition hover:bg-gold/10">
+          <span aria-hidden>{auto ? "❚❚" : "▼"}</span>
+          <span className="italic">{auto ? "Pause" : "Auto scroll"}</span>
+        </button>
+
         {/* song on / off */}
-        <button onClick={toggle} aria-label={playing ? "Pause the song" : "Play the song"}
-          className="fixed bottom-5 right-5 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-gold/40 bg-black/40 text-gold-light backdrop-blur transition hover:bg-gold/10">
+        <button data-auto onClick={toggle} aria-label={playing ? "Pause the song" : "Play the song"}
+          className="fixed bottom-5 right-5 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-gold/40 bg-ink/85 text-gold-light transition hover:bg-gold/10">
           {playing ? (
             <span className="flex h-4 items-end gap-[3px]" aria-hidden>
               {[0, 1, 2].map((b) => (
-                <motion.span key={b} className="w-[3px] rounded bg-gold-light" animate={{ height: ["30%", "100%", "45%", "80%", "30%"] }} transition={{ duration: 1.4, repeat: Infinity, delay: b * 0.25 }} />
+                <motion.span key={b} className="h-full w-[3px] origin-bottom rounded bg-gold-light" animate={{ scaleY: [0.3, 1, 0.45, 0.8, 0.3] }} transition={{ duration: 1.4, repeat: Infinity, delay: b * 0.25 }} />
               ))}
             </span>
           ) : <span aria-hidden>♪</span>}

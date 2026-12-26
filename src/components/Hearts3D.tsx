@@ -6,7 +6,7 @@ const PATH = "M16 29C6 21 1 15.5 1 9.5 1 4.8 4.6 1 9 1c2.8 0 5.3 1.5 7 3.8C17.7 
 
 /** A solid heart that turns in 3D: thin layers stacked in depth give it real thickness. */
 export function Heart3D({ size = 96, className = "" }: { size?: number; className?: string }) {
-  const layers = 14;
+  const layers = 10;
   return (
     <div className={`heart3d-stage ${className}`} style={{ width: size, height: size * 0.94 }} aria-hidden>
       <div className="heart3d-spin">

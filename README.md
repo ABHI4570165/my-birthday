@@ -8,7 +8,7 @@ Next.js 15 · TypeScript · Tailwind CSS · Framer Motion.
 Install Node.js 20 or newer, open a terminal in this folder, then:
 
     npm install
-    npm run dev        # open http://localhost:3000
+    npm run dev        # open http://localhost:3007
 
 ## Change things
 

@@ -49,7 +49,7 @@ export default function Atmosphere({ effects, density = 1, calm, paused, classNa
     let w = 0, h = 0, raf = 0, last = performance.now(), nextBurst = 0.6, clock = 0;
 
     const size = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = window.innerWidth < 768 ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
       w = cv.clientWidth; h = cv.clientHeight;
       cv.width = w * dpr; cv.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
