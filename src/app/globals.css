@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html { scroll-behavior: smooth; }
+
+body {
+  min-height: 100vh;
+  color: #fdf5ec;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(230, 194, 122, 0.10), transparent 70%),
+    radial-gradient(ellipse 70% 60% at 50% 100%, rgba(244, 201, 207, 0.08), transparent 70%),
+    #140b10;
+  background-attachment: fixed;
+  font-family: "Cormorant Garamond", Georgia, serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection { background: rgba(230, 194, 122, 0.35); }
+
+/* the gold hairline around each photo */
+.frame {
+  padding: 6px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(248, 230, 191, 0.55), rgba(230, 194, 122, 0.12) 45%, rgba(244, 201, 207, 0.4));
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.8);
+}
+:where(.frame) img { border-radius: 9px; display: block; width: 100%; height: auto; }
+
+/* the opening portrait floats very slightly */
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+.float-slow { animation: float 6s ease-in-out infinite; }
+
+/* "scroll down" hint: a thin line with a light running down it */
+.scroll-hint { position: relative; width: 1px; height: 46px; background: rgba(248, 230, 191, 0.2); overflow: hidden; }
+.scroll-hint::after { content: ""; position: absolute; left: 0; top: -40%; width: 1px; height: 40%; background: #f8e6bf; animation: hint 2.2s ease-in-out infinite; }
+@keyframes hint { to { top: 100%; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .float-slow, .scroll-hint::after { animation: none; }
+  html { scroll-behavior: auto; }
+}
